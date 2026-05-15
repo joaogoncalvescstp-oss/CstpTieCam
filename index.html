@@ -566,19 +566,6 @@ input { display: none; }
 }
 .thumb-strip::-webkit-scrollbar { display: none; }
 
-/* left-edge fade */
-.thumb-strip::before {
-    content: '';
-    position: sticky;
-    left: 0;
-    min-width: 32px;
-    height: 100%;
-    background: linear-gradient(to right, rgba(7,29,73,0.85), transparent);
-    z-index: 1;
-    pointer-events: none;
-    flex-shrink: 0;
-    margin-right: -32px;
-}
 
 /* Polaroid card */
 .thumb-card {
@@ -813,8 +800,23 @@ function buildSequence() {
     return seq;
 }
 
+function cityPrefix() {
+    const n = parseInt(cityId, 10);
+    return (!isNaN(n) && n >= 1 && n <= 300) ? "Plss" : "MON";
+}
+
+function formatCityId(raw) {
+    const n = parseInt(raw, 10);
+    if (isNaN(n) || n < 1 || n > 9999) return "";
+    if (n >= 1 && n <= 300) {
+        return String(n).padStart(3, '0');
+    } else {
+        return String(n).padStart(4, '0');
+    }
+}
+
 // INIT
-cityId     = prompt("Enter City ID (e.g. 049)") || "";
+cityId     = formatCityId(prompt("Enter City ID (e.g. 049 or 0400)") || "");
 crewLeader = prompt("Enter Crew Leader Name") || "";
 sequence = buildSequence();
 updateUI();
@@ -938,7 +940,7 @@ async function injectExif(file, shotIndex) {
         // ── Build IFD0 (Image) entries ────────────────────
         const makeStr  = asciiBytes("City of Saint Paul");
         const modelStr = asciiBytes("PLSS Capture");
-        const swStr    = asciiBytes(`PLSS Capture v1 CityID:${cityId}`);
+        const swStr    = asciiBytes(`${cityPrefix().toUpperCase()} Capture v1 CityID:${cityId}`);
         const artStr   = asciiBytes(crewLeader || "Unknown");
         const cpyStr   = asciiBytes(`City of Saint Paul Public Works ${now.getFullYear()}`);
         const descStr  = asciiBytes(`${shotLabel} | CityID:${cityId} | Crew:${crewLeader}`);
@@ -983,7 +985,7 @@ async function injectExif(file, shotIndex) {
             strEntry(0x010E, `${shotLabel} | CityID:${cityId} | Crew:${crewLeader}`), // ImageDescription
             strEntry(0x010F, "City of Saint Paul"),       // Make
             strEntry(0x0110, "PLSS Capture"),             // Model
-            strEntry(0x0131, `PLSS Capture v1 CityID:${cityId}`), // Software
+            strEntry(0x0131, `${cityPrefix().toUpperCase()} Capture v1 CityID:${cityId}`), // Software
             strEntry(0x013B, crewLeader || "Unknown"),   // Artist
             strEntry(0x0132, dtStr),                      // DateTime
             strEntry(0x8298, `City of Saint Paul Public Works ${now.getFullYear()}`), // Copyright
@@ -1206,7 +1208,7 @@ function finish() {
 }
 
 function getFilename() {
-    return `${sequence[index][1]}_Plss${cityId}_${date}.jpg`;
+    return `${sequence[index][1]}_${cityPrefix()}${cityId}_${date}.jpg`;
 }
 
 function updateUI() {
@@ -1522,8 +1524,8 @@ document.getElementById("reshootInput").addEventListener("change", async (e) => 
 
 function getFilenameFor(idx) {
     return sequence[idx]
-        ? `${sequence[idx][1]}_Plss${cityId}_${date}.jpg`
-        : `Shot${idx}_Plss${cityId}_${date}.jpg`;
+        ? `${sequence[idx][1]}_${cityPrefix()}${cityId}_${date}.jpg`
+        : `Shot${idx}_${cityPrefix()}${cityId}_${date}.jpg`;
 }
 
 // Open gallery jumping to a specific captured index
@@ -1621,8 +1623,8 @@ async function exportAll() {
         try {
             await navigator.share({
                 files,
-                title: `PLSS ${cityId} – ${keys.length} photo(s)`,
-                text: `PLSS capture session ${cityId}`
+                title: `${cityPrefix().toUpperCase()} ${cityId} – ${keys.length} photo(s)`,
+                text: `${cityPrefix().toUpperCase()} capture session ${cityId}`
             });
             return;
         } catch (err) {
@@ -1648,7 +1650,7 @@ async function exportZip() {
     let blob = await zip.generateAsync({ type: "blob" });
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${date}_PLSS${cityId}.zip`;
+    a.download = `${date}_${cityPrefix().toUpperCase()}${cityId}.zip`;
     a.click();
 }
 </script>
