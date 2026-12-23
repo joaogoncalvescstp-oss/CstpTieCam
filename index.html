@@ -257,7 +257,7 @@ body {
     animation: label-pop 0.3s cubic-bezier(0.34,1.56,0.64,1) both;
 }
 
-input { display: none; }
+input[type="file"] { display: none; }
 
 /* ═══════════════════════════════
    GALLERY CAROUSEL MODAL
@@ -642,6 +642,97 @@ input { display: none; }
     padding-left: 8px;
     pointer-events: none;
 }
+
+/* ═══════════════════════════════
+   SESSIONS SCREEN (start / menu)
+═══════════════════════════════ */
+.menu-btn {
+    flex-shrink: 0;
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+}
+.sess-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: var(--big-rivers-blue);
+    overflow-y: auto;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.sess-overlay.open { display: block; }
+.sess-inner { max-width: 520px; margin: 0 auto; }
+.sess-top { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.sess-top h1 { flex: 1; font-size: 22px; margin: 0; }
+.sess-ver { font-size: 13px; color: rgba(255,255,255,0.7); }
+.sess-inner h2 { font-size: 16px; margin: 26px 0 10px; }
+.sess-inner label { display: block; font-size: 14px; margin: 0 0 12px; }
+.sess-inner label input {
+    display: block;
+    width: 100%;
+    margin-top: 5px;
+    padding: 12px;
+    font-size: 17px;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: white;
+    color: var(--big-rivers-blue);
+}
+.sess-btn {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sess-btn.primary { background: var(--sky-blue-web); border-color: var(--sky-blue-web); }
+.sess-btn.gold    { background: var(--gold); border-color: var(--gold); color: var(--big-rivers-blue); }
+.sess-btn.danger  { background: transparent; border-color: #ff8a83; color: #ffb3ae; }
+.sess-btn:disabled { opacity: 0.5; }
+.sess-btn:focus-visible, .menu-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.sess-card {
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: rgba(255,255,255,0.07);
+}
+.sess-card.current { border: 2px solid var(--gold); }
+.sess-card-title { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.sess-card-info  { font-size: 14px; color: rgba(255,255,255,0.8); margin: 3px 0 10px; overflow-wrap: anywhere; }
+.sess-row { display: flex; gap: 8px; }
+.sess-row .sess-btn { font-size: 14px; padding: 10px 4px; }
+.sess-note { font-size: 14px; color: rgba(255,255,255,0.8); margin: 8px 0 0; line-height: 1.4; }
+.sess-error { color: #ffb3ae; font-size: 14px; margin: 0 0 10px; }
+.sess-error:empty { display: none; }
+.toast {
+    display: none;
+    position: fixed;
+    left: 16px; right: 16px; top: 90px;
+    z-index: 300;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 14px;
+    border-radius: 12px;
+    background: white;
+    color: var(--big-rivers-blue);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 6px 28px rgba(0,0,0,0.45);
+}
+.toast.show { display: block; }
+.toast.bad  { background: #b3140b; color: white; }
 </style>
 </head>
 
@@ -653,6 +744,7 @@ input { display: none; }
   <span class="header-title">PLSS Capture</span>
   <span class="header-progress" id="progress"></span>
   <span id="declLabel" style="font-size:10px;opacity:0.55;font-family:'SF Mono',monospace;margin-left:4px;"></span>
+  <button class="menu-btn" onclick="openSessions()" aria-label="Sessions, backup and reset">&#9776;</button>
 </div>
 
 <!-- THUMBNAIL STRIP -->
@@ -755,6 +847,44 @@ input { display: none; }
 
 </div>
 
+<!-- SESSIONS SCREEN -->
+<div class="sess-overlay" id="sessOverlay" role="dialog" aria-modal="true" aria-labelledby="sessHeading">
+  <div class="sess-inner">
+    <div class="sess-top">
+      <h1 id="sessHeading">PLSS Capture</h1>
+      <span class="sess-ver" id="sessVer"></span>
+      <button class="menu-btn" id="sessClose" onclick="closeSessions()" aria-label="Back to camera">&#10005;</button>
+    </div>
+
+    <div id="sessSaved">
+      <h2>Saved on this phone</h2>
+      <div id="sessList"></div>
+    </div>
+
+    <h2>New session</h2>
+    <form id="sessForm">
+      <label>City ID
+        <input id="newCityId" inputmode="numeric" autocomplete="off" placeholder="049 or 0400">
+      </label>
+      <label>Crew leader
+        <input id="newCrew" autocomplete="off">
+      </label>
+      <p class="sess-error" id="sessError" role="alert"></p>
+      <button class="sess-btn primary" type="submit">Start new session</button>
+    </form>
+
+    <h2>Restore</h2>
+    <button class="sess-btn" id="restoreBtn" onclick="document.getElementById('restoreInput').click()">Restore from backup file</button>
+    <p class="sess-note">Pick a backup ZIP. A normal photo export ZIP works too.</p>
+
+    <h2>Reset</h2>
+    <button class="sess-btn danger" onclick="resetApp()">Reset app</button>
+    <p class="sess-note">Deletes every session and photo in this app on this phone. Files you already downloaded stay.</p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<input type="file" id="restoreInput" accept=".zip,application/zip,application/x-zip-compressed" multiple>
 <input type="file" id="fileInput"    accept="image/*" capture="environment">
 <input type="file" id="reshootInput" accept="image/*" capture="environment">
 
@@ -780,8 +910,14 @@ let declination = -5.35;
 //
 // Last updated: 2025  |  Next update due: ~January 2026
 // ─────────────────────────────────────────────────────────────────────────────
-let date = new Date().toISOString().slice(0,10).replace(/-/g,'');
+let date = localDate();   // set when a session starts, kept when it is restored
 let gpsCache = null;  // { lat, lon, alt, accuracy }
+
+// Local calendar date. (toISOString is UTC, which rolls to tomorrow in the evening.)
+function localDate() {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+}
 
 function buildSequence() {
     let seq = [
@@ -816,8 +952,7 @@ function formatCityId(raw) {
 }
 
 // INIT
-cityId     = formatCityId(prompt("Enter City ID (e.g. 049 or 0400)") || "");
-crewLeader = prompt("Enter Crew Leader Name") || "";
+// City ID and crew leader are entered on the sessions screen (see SESSIONS below)
 sequence = buildSequence();
 updateUI();
 
@@ -843,6 +978,7 @@ if (navigator.geolocation) {
 
 // CAMERA
 function takePhoto() {
+    if (index >= sequence.length) { alert("All shots complete. Export the ZIP or start a new session."); return; }
     document.getElementById("fileInput").click();
 }
 
@@ -851,8 +987,10 @@ document.getElementById("fileInput").addEventListener("change", async (e) => {
     if (!file) return;
 
     // Inject EXIF then store
-    const exifFile = await injectExif(file, index);
-    captured[index] = { file: exifFile, name: getFilename() };
+    const shot = index, sid = sessionId;
+    const exifFile = await injectExif(file, shot);
+    if (sid !== sessionId) return;      // session was switched or reset meanwhile
+    captured[shot] = { file: exifFile, name: getFilenameFor(shot) };
 
     // Bounce animation on camera button
     let btn = document.getElementById("camBtn");
@@ -860,15 +998,12 @@ document.getElementById("fileInput").addEventListener("change", async (e) => {
     void btn.offsetWidth;
     btn.classList.add("bounce");
     // Add polaroid thumbnail
-    addThumbnail(exifFile, sequence[index][0], index);
-    index++;
+    addThumbnail(exifFile, sequence[shot][0], shot);
+    index = shot + 1;
     updateGalleryBtn();
-    if (index < sequence.length) updateUI();
-    else {
-        document.getElementById("title").textContent = "All shots complete!";
-        document.getElementById("filename").textContent = "Export ZIP or save to Gallery";
-    }
+    showShot();
     e.target.value = "";
+    await autosave(shot);
 });
 
 // ── EXIF INJECTION — self-contained, no CDN needed ───
@@ -1199,6 +1334,15 @@ function skipShot() {
     if (index >= sequence.length - 1) return;
     index++;
     updateUI();
+    autosave();
+}
+
+// Current shot, or the finished message once the list is done
+function showShot() {
+    if (index < sequence.length) { updateUI(); return; }
+    document.getElementById("title").textContent = "All shots complete!";
+    document.getElementById("filename").textContent = "Export ZIP or save to Gallery";
+    document.getElementById("progress").textContent = `${sequence.length} / ${sequence.length}`;
 }
 
 function finish() {
@@ -1500,7 +1644,9 @@ document.getElementById("reshootInput").addEventListener("change", async (e) => 
     reshootTargetIdx = null;
 
     // Inject EXIF with the original shot label
+    const sid = sessionId;
     const exifFile = await injectExif(file, idx);
+    if (sid !== sessionId) return;
     captured[idx]  = { file: exifFile, name: captured[idx] ? captured[idx].name : getFilenameFor(idx) };
 
     // Update thumbnail strip
@@ -1520,6 +1666,7 @@ document.getElementById("reshootInput").addEventListener("change", async (e) => 
     }
 
     e.target.value = "";
+    await autosave(idx);
 });
 
 function getFilenameFor(idx) {
@@ -1652,7 +1799,345 @@ async function exportZip() {
     a.href = URL.createObjectURL(blob);
     a.download = `${date}_${cityPrefix().toUpperCase()}${cityId}.zip`;
     a.click();
+    await markSaved(sessionId);
 }
+
+/* ═══════════════════════════════════════════════════════════
+   SESSIONS — autosave, backup, restore, reset
+   Photos live in IndexedDB on this phone. All of Joao's github.io apps share
+   one storage origin, so only ever touch DB_NAME and CREW_KEY here.
+═══════════════════════════════════════════════════════════ */
+const APP_VERSION = "v2.0";
+const DB_NAME     = "cstp-tiecam";
+const CREW_KEY    = "cstp-tiecam-crew";
+let sessionId      = null;
+let sessionCreated = 0;
+
+const $ = id => document.getElementById(id);
+
+let dbPromise = null;
+function openDb() {
+    if (!dbPromise) {
+        dbPromise = new Promise((ok, fail) => {
+            const r = indexedDB.open(DB_NAME, 1);
+            r.onupgradeneeded = () => {
+                r.result.createObjectStore("sessions", { keyPath: "id" });
+                r.result.createObjectStore("photos",   { keyPath: ["sid", "idx"] });
+            };
+            r.onsuccess = () => ok(r.result);
+            r.onerror   = () => fail(r.error);
+        });
+        dbPromise.catch(() => { dbPromise = null; });
+    }
+    return dbPromise;
+}
+// Run fn inside one transaction; resolves only when it is committed
+async function dbTx(mode, fn) {
+    const db = await openDb();
+    return new Promise((ok, fail) => {
+        const t = db.transaction(["sessions", "photos"], mode);
+        let req;
+        t.oncomplete = () => ok(req && req.result);
+        t.onerror = t.onabort = () => fail(t.error || new Error("Storage failed"));
+        req = fn(t.objectStore("sessions"), t.objectStore("photos"));
+    });
+}
+const photoRange   = sid => IDBKeyRange.bound([sid, 0], [sid, Infinity]);
+const listSessions = () => dbTx("readonly", s => s.getAll());
+const loadPhotos   = sid => dbTx("readonly", (s, p) => p.getAll(photoRange(sid)));
+const newId        = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+let toastTimer;
+function toast(msg, bad) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (bad ? " bad" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), bad ? 9000 : 3500);
+}
+
+// Save the current session, plus one photo when shotIdx is given
+async function autosave(shotIdx) {
+    const count = Object.keys(captured).length;
+    if (!sessionId || count === 0) return;
+    const sid = sessionId;
+    const rec = { id: sid, cityId, crewLeader, date, index, count,
+                  created: sessionCreated, updated: Date.now() };
+    const shot = shotIdx === undefined ? null : captured[shotIdx];
+    try {
+        await dbTx("readwrite", (s, p) => {
+            if (shot) p.put({ sid, idx: shotIdx, blob: shot.file });
+            const old = s.get(sid);
+            old.onsuccess = () => {
+                // moving to the next shot is not a change to the photos
+                if (old.result) {
+                    rec.savedAt = old.result.savedAt;
+                    if (!shot) rec.updated = old.result.updated;
+                }
+                s.put(rec);
+            };
+        });
+    } catch (err) {
+        console.error("Autosave failed", err);
+        toast("Photo NOT saved on this phone. Export the ZIP now, before closing the app.", true);
+    }
+}
+
+// Remember that the photos were exported or backed up
+async function markSaved(sid) {
+    if (!sid) return;
+    try {
+        await dbTx("readwrite", s => {
+            const r = s.get(sid);
+            r.onsuccess = () => { if (r.result) { r.result.savedAt = Date.now(); s.put(r.result); } };
+        });
+    } catch (err) { console.warn(err); }
+}
+const needsBackup = r => !r.savedAt || r.savedAt < r.updated;
+
+// Put a session on screen (photos = [{idx, blob}])
+function showSession(rec, photos) {
+    closeGallery();
+    Object.values(thumbUrls).forEach(u => URL.revokeObjectURL(u));
+    Object.values(galUrls).forEach(u => URL.revokeObjectURL(u));
+    thumbUrls = {}; galUrls = {}; galKeys = []; captured = {};
+    reshootTargetIdx = null;
+    sessionId = rec.id; sessionCreated = rec.created;
+    cityId = rec.cityId; crewLeader = rec.crewLeader; date = rec.date; index = rec.index;
+
+    $("thumbStrip").innerHTML = '<span class="thumb-hint" id="thumbHint">📷 photos appear here</span>';
+    photos.forEach(({ idx, blob }) => {
+        const name = getFilenameFor(idx);
+        captured[idx] = { file: new File([blob], name, { type: blob.type || "image/jpeg" }), name };
+        addThumbnail(captured[idx].file, sequence[idx][0], idx);
+    });
+    updateGalleryBtn();
+    showShot();
+}
+
+async function continueSession(rec) {
+    if (rec.id !== sessionId) {
+        try { showSession(rec, await loadPhotos(rec.id)); }
+        catch (err) { console.error(err); toast("Could not open that session.", true); return; }
+    }
+    closeSessions();
+}
+
+$("sessForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const raw = $("newCityId").value.trim();
+    const id  = /^\d+$/.test(raw) ? formatCityId(raw) : "";
+    if (raw && !id) {
+        $("sessError").textContent = "City ID must be a number from 1 to 9999.";
+        $("newCityId").focus();
+        return;
+    }
+    const crew = $("newCrew").value.trim();
+    try { localStorage.setItem(CREW_KEY, crew); } catch (err) {}
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    showSession({ id: newId(), created: Date.now(), cityId: id, crewLeader: crew,
+                  date: localDate(), index: 0 }, []);
+    document.activeElement.blur();
+    closeSessions();
+});
+
+/* ── SCREEN ───────────────────────────────────────── */
+function sessionName(r) {
+    const n = parseInt(r.cityId, 10);
+    return r.cityId ? `${n <= 300 ? "PLSS" : "MON"} ${r.cityId}` : "No City ID";
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.className = "sess-btn " + cls;
+    b.textContent = text;
+    b.addEventListener("click", fn);
+    return b;
+}
+function div(cls, text) {
+    const d = document.createElement("div");
+    d.className = cls;
+    if (text) d.textContent = text;
+    return d;
+}
+
+async function renderSessions() {
+    let list = [];
+    try { list = await listSessions(); }
+    catch (err) {
+        console.error(err);
+        toast("This browser is blocking storage, so sessions can't be saved. Export the ZIP before closing.", true);
+    }
+    list.sort((a, b) => b.updated - a.updated);
+    $("sessSaved").style.display = list.length ? "" : "none";
+    $("sessList").replaceChildren(...list.map(r => {
+        const card = div("sess-card" + (r.id === sessionId ? " current" : ""));
+        const row  = div("sess-row");
+        const when = new Date(r.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+        const next = r.index < sequence.length ? `next: ${sequence[r.index][0]}` : "all shots done";
+        row.append(
+            button("Continue", "primary", () => continueSession(r)),
+            button("Back up", "gold", e => backupSession(r, e.currentTarget)),
+            button("Delete", "danger", () => deleteSession(r)));
+        card.append(
+            div("sess-card-title", sessionName(r) + (r.restored ? " (restored)" : "")),
+            div("sess-card-info", [when, r.crewLeader, plural(r.count, "photo"), next,
+                needsBackup(r) ? "not backed up" : "backed up"].filter(Boolean).join(" · ")),
+            row);
+        return card;
+    }));
+}
+
+async function openSessions() {
+    $("sessVer").textContent = APP_VERSION;
+    $("sessClose").style.display = sessionId ? "" : "none";
+    $("sessError").textContent = "";
+    $("newCityId").value = "";
+    try { $("newCrew").value = crewLeader || localStorage.getItem(CREW_KEY) || ""; } catch (err) {}
+    await renderSessions();
+    $("sessOverlay").classList.add("open");
+    $("sessOverlay").scrollTop = 0;
+}
+function closeSessions() { $("sessOverlay").classList.remove("open"); }
+
+/* ── BACKUP: ZIP with session.json + photos/ ──────── */
+async function backupSession(rec, btn) {
+    btn.disabled = true;
+    btn.textContent = "Working…";
+    try {
+        const photos = await loadPhotos(rec.id);
+        const prefix = parseInt(rec.cityId, 10) <= 300 ? "Plss" : "MON";
+        const zip = new JSZip();
+        const files = photos.map(({ idx, blob }) => {
+            const key  = sequence[idx][1];
+            const path = `photos/${key}_${prefix}${rec.cityId}_${rec.date}.jpg`;
+            zip.file(path, blob);
+            return { key, path };
+        });
+        zip.file("session.json", JSON.stringify({
+            app: "CstpTieCam", format: 1,
+            cityId: rec.cityId, crewLeader: rec.crewLeader, date: rec.date,
+            index: rec.index, created: rec.created, photos: files
+        }, null, 2));
+        const blob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `BACKUP_${rec.date}_${prefix.toUpperCase()}${rec.cityId}_${rec.id}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        await markSaved(rec.id);
+        toast(`Backup of ${plural(photos.length, "photo")} sent to Downloads.`);
+    } catch (err) {
+        console.error(err);
+        toast("Backup failed. Nothing was changed.", true);
+    }
+    renderSessions();
+}
+
+/* ── RESTORE: always adds a session, never overwrites ─ */
+async function readBackup(file) {
+    const zip = await JSZip.loadAsync(file).catch(() => { throw new Error("not a ZIP, or damaged"); });
+    const keyToIdx = new Map(sequence.map((q, i) => [q[1], i]));
+    const now = Date.now();
+    let rec, wanted;                                    // wanted = [idx, zip entry]
+
+    if (zip.file("session.json")) {
+        const m = JSON.parse(await zip.file("session.json").async("string"));
+        if (m.app !== "CstpTieCam" || !Array.isArray(m.photos)) throw new Error("not a CstpTieCam backup");
+        rec = { cityId: m.cityId, crewLeader: String(m.crewLeader || ""), date: m.date,
+                index: m.index, created: m.created };
+        wanted = m.photos.map(p => [keyToIdx.get(p.key), zip.file(String(p.path))]);
+        if (wanted.some(([i, f]) => i === undefined || !f)) throw new Error("backup is missing photos");
+    } else {
+        // Normal export ZIP: rebuild the session from the photo names
+        wanted = [];
+        zip.forEach((path, f) => {
+            const m = /(?:^|\/)([A-Za-z_]+(?:_1)?)_(?:Plss|MON)(\d*)_(\d{8})\.jpe?g$/i.exec(path);
+            if (!m || !keyToIdx.has(m[1])) return;
+            rec = rec || { cityId: m[2], crewLeader: "", date: m[3] };
+            wanted.push([keyToIdx.get(m[1]), f]);
+        });
+    }
+    if (!rec || !wanted.length) throw new Error("no session photos in this file");
+
+    const photos = [];
+    for (const [idx, f] of wanted)
+        photos.push({ idx, blob: new Blob([await f.async("arraybuffer")], { type: "image/jpeg" }) });
+    const last = Math.max(...photos.map(p => p.idx));
+    rec.cityId  = formatCityId(rec.cityId);
+    rec.date    = /^\d{8}$/.test(rec.date) ? rec.date : localDate();
+    rec.index   = Number.isInteger(rec.index) && rec.index >= 0 && rec.index <= sequence.length ? rec.index : last + 1;
+    rec.created = Number.isFinite(rec.created) ? rec.created : now;
+    Object.assign(rec, { id: newId(), count: new Set(photos.map(p => p.idx)).size,
+                         updated: now, savedAt: now, restored: true });
+    return { rec, photos };
+}
+
+$("restoreInput").addEventListener("change", async e => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    const btn = $("restoreBtn"), label = btn.textContent;
+    btn.disabled = true;
+    let done = 0;
+    const failed = [];
+    for (const file of files) {
+        btn.textContent = `Restoring ${done + failed.length + 1} of ${files.length}…`;
+        try {
+            const { rec, photos } = await readBackup(file);
+            await dbTx("readwrite", (s, p) => {
+                photos.forEach(ph => p.put({ sid: rec.id, idx: ph.idx, blob: ph.blob }));
+                s.put(rec);
+            });
+            done++;
+        } catch (err) {
+            console.error(err);
+            failed.push(`${file.name}: ${err && err.name === "QuotaExceededError" ? "phone storage is full" : (err && err.message) || "could not be read"}`);
+        }
+    }
+    btn.disabled = false;
+    btn.textContent = label;
+    await renderSessions();
+    $("sessOverlay").scrollTop = 0;
+    if (failed.length) toast(`Not restored: ${failed.join("; ")}`, true);
+    else toast(`${plural(done, "session")} restored. Tap Continue to open.`);
+});
+
+/* ── DELETE / RESET ───────────────────────────────── */
+function clearCurrent() {
+    showSession({ id: null, created: 0, cityId: "", crewLeader: "", date: localDate(), index: 0 }, []);
+}
+
+async function deleteSession(r) {
+    const warn = needsBackup(r) ? "\n\nIt has NOT been backed up." : "";
+    if (!confirm(`Delete ${sessionName(r)} and its ${plural(r.count, "photo")} from this phone?${warn}\n\nThis can't be undone.`)) return;
+    try {
+        await dbTx("readwrite", (s, p) => { s.delete(r.id); p.delete(photoRange(r.id)); });
+    } catch (err) { console.error(err); toast("Could not delete that session.", true); return; }
+    if (r.id === sessionId) clearCurrent();
+    openSessions();
+}
+
+async function resetApp() {
+    let list = [];
+    try { list = await listSessions(); } catch (err) {}
+    const photos = list.reduce((n, r) => n + r.count, 0);
+    const risky  = list.filter(needsBackup).length;
+    if (!confirm(`Reset app?\n\nThis deletes ${plural(list.length, "session")} and ${plural(photos, "photo")} from this phone.` +
+                 (risky ? `\n\n${risky} NOT backed up.` : "") + `\n\nThis can't be undone.`)) return;
+    if (risky && !confirm(`Last check: ${plural(risky, "session")} without a backup will be lost for good. Delete anyway?`)) return;
+    try {
+        await dbTx("readwrite", (s, p) => { s.clear(); p.clear(); });
+        localStorage.removeItem(CREW_KEY);
+    } catch (err) { console.error(err); toast("Reset failed. Nothing was deleted.", true); return; }
+    clearCurrent();
+    await openSessions();
+    toast("App reset.");
+}
+
+openSessions();
 </script>
 </body>
 </html>
